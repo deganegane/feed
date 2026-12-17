@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Feed</string>
+    <string name="widget_name">Feed</string>
+    <string name="widget_desc">Vijesti preko cijele stranice, kao Discover</string>
+</resources>
