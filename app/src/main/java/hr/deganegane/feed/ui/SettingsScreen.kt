@@ -61,6 +61,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     var rssName by remember { mutableStateOf("") }
     var rssUrl by remember { mutableStateOf("") }
     var city by remember { mutableStateOf(prefs.city) }
+    var style by remember { mutableIntStateOf(prefs.widgetStyle) }
     var cityMsg by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -162,6 +163,25 @@ fun SettingsScreen(onBack: () -> Unit) {
                             rssName = ""; rssUrl = ""
                         },
                     ) { Text("Dodaj izvor") }
+                }
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Section("Izgled widgeta")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Zaobljeno", "Prozirno", "Ravno").forEachIndexed { i, label ->
+                            FilterChip(
+                                selected = style == i,
+                                onClick = {
+                                    style = i
+                                    prefs.widgetStyle = i
+                                    FeedWidgetProvider.updateAll(ctx)
+                                },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
                 }
             }
 

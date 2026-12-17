@@ -55,7 +55,9 @@ class FeedRepository(context: Context) {
         val now = System.currentTimeMillis()
         val sources = prefs.sources.filter { it.enabled }
         val old = load()
-        val oldImages = old.filter { it.imageFile != null && File(it.imageFile).exists() }
+        val oldImages = old.filter {
+            it.imageFile != null && it.imageFile.endsWith(IMG_SUFFIX) && File(it.imageFile).exists()
+        }
             .associate { it.link to it }
 
         val weatherJob = async { runCatching { Weather.fetch(prefs.lat, prefs.lon) }.getOrNull() }
@@ -200,12 +202,40 @@ class FeedRepository(context: Context) {
         while (bounds.outWidth / (sample * 2) >= TARGET_W) sample *= 2
         val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
             BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        // Prozirne slike su obično logotipi; u JPEG-u postanu crne.
+        if (bmp.hasAlpha() && isMostlyTransparent(bmp)) return null
         val scaled = if (bmp.width > TARGET_W) {
             Bitmap.createScaledBitmap(bmp, TARGET_W, bmp.height * TARGET_W / bmp.width, true)
         } else bmp
-        val file = File(imgDir, sha1(url) + ".jpg")
-        file.outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+        val flat = if (scaled.hasAlpha()) {
+            val out = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(out).apply {
+                drawColor(android.graphics.Color.WHITE)
+                drawBitmap(scaled, 0f, 0f, null)
+            }
+            out
+        } else scaled
+        val file = File(imgDir, sha1(url) + IMG_SUFFIX)
+        file.outputStream().use { flat.compress(Bitmap.CompressFormat.JPEG, 82, it) }
         return file.absolutePath
+    }
+
+    private fun isMostlyTransparent(b: Bitmap): Boolean {
+        var clear = 0
+        var total = 0
+        val stepX = maxOf(1, b.width / 20)
+        val stepY = maxOf(1, b.height / 20)
+        var y = 0
+        while (y < b.height) {
+            var x = 0
+            while (x < b.width) {
+                if ((b.getPixel(x, y) ushr 24) < 200) clear++
+                total++
+                x += stepX
+            }
+            y += stepY
+        }
+        return total > 0 && clear * 4 > total
     }
 
     private fun sha1(s: String): String =
@@ -214,6 +244,7 @@ class FeedRepository(context: Context) {
     companion object {
         private val lock = Mutex()
         private const val TARGET_W = 720
+        private const val IMG_SUFFIX = "-v2.jpg"
         private const val UA =
             "Mozilla/5.0 (Linux; Android 16; Pixel 10 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
         private val metaRegexes = listOf(

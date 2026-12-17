@@ -77,6 +77,26 @@ class FeedWidgetProvider : AppWidgetProvider() {
             v.setTextViewText(R.id.subtitle, subtitle(ctx))
 
             val prefs = Prefs(ctx)
+            when (prefs.widgetStyle) {
+                1 -> {
+                    v.setInt(R.id.root, "setBackgroundResource", R.drawable.widget_bg_clear)
+                    val white = 0xFFFFFFFF.toInt()
+                    v.setTextColor(R.id.heading, white)
+                    v.setTextColor(R.id.subtitle, 0xDDFFFFFF.toInt())
+                    v.setTextColor(R.id.weather, white)
+                    v.setTextColor(R.id.empty, white)
+                }
+                else -> {
+                    v.setInt(
+                        R.id.root, "setBackgroundResource",
+                        if (prefs.widgetStyle == 2) R.drawable.widget_bg_flat else R.drawable.widget_bg,
+                    )
+                    v.setColorStateList(R.id.heading, "setTextColor", R.color.w_on_surface)
+                    v.setColorStateList(R.id.subtitle, "setTextColor", R.color.w_on_surface_variant)
+                    v.setColorStateList(R.id.weather, "setTextColor", R.color.w_on_surface)
+                    v.setColorStateList(R.id.empty, "setTextColor", R.color.w_on_surface_variant)
+                }
+            }
             v.setTextViewText(R.id.weather, prefs.weatherText() ?: "")
             v.setOnClickPendingIntent(R.id.weather, activity(ctx, 4, Google.query(ctx, "vrijeme ${prefs.city}")))
             v.setOnClickPendingIntent(R.id.search, activity(ctx, 5, Google.search(ctx)))

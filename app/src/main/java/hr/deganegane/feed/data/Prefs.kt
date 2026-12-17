@@ -31,6 +31,11 @@ class Prefs(context: Context) {
         get() = sp.getLong("lastUpdate", 0L)
         set(value) = sp.edit().putLong("lastUpdate", value).apply()
 
+    /** 0 = zaobljeno, 1 = prozirno, 2 = ravno */
+    var widgetStyle: Int
+        get() = sp.getInt("widgetStyle", 0)
+        set(value) = sp.edit().putInt("widgetStyle", value).apply()
+
     var city: String
         get() = sp.getString("city", "Čakovec") ?: "Čakovec"
         set(value) = sp.edit().putString("city", value).apply()
