@@ -10,6 +10,7 @@ import android.net.Uri
 import android.widget.RemoteViews
 import hr.deganegane.feed.R
 import hr.deganegane.feed.data.FeedRepository
+import hr.deganegane.feed.data.Google
 import hr.deganegane.feed.data.Prefs
 import hr.deganegane.feed.data.TimeFmt
 import hr.deganegane.feed.ui.MainActivity
@@ -74,8 +75,20 @@ class FeedWidgetProvider : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.header, open)
 
             v.setTextViewText(R.id.subtitle, subtitle(ctx))
+
+            val prefs = Prefs(ctx)
+            v.setTextViewText(R.id.weather, prefs.weatherText() ?: "")
+            v.setOnClickPendingIntent(R.id.weather, activity(ctx, 4, Google.query(ctx, "vrijeme ${prefs.city}")))
+            v.setOnClickPendingIntent(R.id.search, activity(ctx, 5, Google.search(ctx)))
+            v.setOnClickPendingIntent(R.id.btn_mic, activity(ctx, 6, Google.voice(ctx)))
             return v
         }
+
+        private fun activity(ctx: Context, code: Int, intent: Intent): PendingIntent =
+            PendingIntent.getActivity(
+                ctx, code, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
 
         private fun ids(ctx: Context): IntArray =
             AppWidgetManager.getInstance(ctx)

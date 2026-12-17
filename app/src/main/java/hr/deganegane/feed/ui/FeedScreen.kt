@@ -19,7 +19,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import hr.deganegane.feed.R
+import hr.deganegane.feed.data.Google
+import hr.deganegane.feed.data.Weather
+import hr.deganegane.feed.data.WeatherNow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,6 +74,8 @@ fun FeedScreen(onSettings: () -> Unit) {
     val repo = remember { FeedRepository(ctx) }
     var items by remember { mutableStateOf(repo.load()) }
     var refreshing by remember { mutableStateOf(false) }
+    val prefs = remember { Prefs(ctx) }
+    var weather by remember { mutableStateOf(prefs.weather) }
     val scope = rememberCoroutineScope()
 
     fun refresh() {
@@ -74,22 +87,27 @@ fun FeedScreen(onSettings: () -> Unit) {
             } catch (_: Exception) {
             }
             items = repo.load()
+            weather = prefs.weather
             FeedWidgetProvider.updateAll(ctx)
             refreshing = false
         }
     }
 
     LaunchedEffect(Unit) {
+        if (weather == null || System.currentTimeMillis() - (weather?.time ?: 0L) > 30 * 60_000L) {
+            repo.refreshWeather()
+            weather = prefs.weather
+        }
         if (items.isEmpty() || System.currentTimeMillis() - Prefs(ctx).lastUpdate > 30 * 60_000L) refresh()
     }
 
     val bars = WindowInsets.systemBars.asPaddingValues()
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = { refresh() },
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
             .padding(top = bars.calculateTopPadding()),
     ) {
         LazyColumn(
@@ -100,7 +118,8 @@ fun FeedScreen(onSettings: () -> Unit) {
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Header(onSettings) }
+            item { Header(onSettings, weather) }
+            item { SearchBar() }
             if (items.isEmpty() && !refreshing) {
                 item {
                     Text(
@@ -114,10 +133,12 @@ fun FeedScreen(onSettings: () -> Unit) {
             items(items, key = { it.link }) { ArticleCard(it) }
         }
     }
+    }
 }
 
 @Composable
-private fun Header(onSettings: () -> Unit) {
+private fun Header(onSettings: () -> Unit, weather: WeatherNow?) {
+    val ctx = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -130,8 +151,58 @@ private fun Header(onSettings: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (weather != null) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { Google.start(ctx, Google.query(ctx, "vrijeme ${Prefs(ctx).city}")) }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    "${Weather.icon(weather.code, weather.isDay)} ${weather.temp}°",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    Weather.label(weather.code),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+        }
         FilledTonalIconButton(onClick = onSettings) {
             Icon(Icons.Filled.Settings, contentDescription = "Postavke")
+        }
+    }
+}
+
+@Composable
+private fun SearchBar() {
+    val ctx = LocalContext.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable { Google.start(ctx, Google.search(ctx)) }
+            .padding(start = 18.dp, end = 4.dp),
+    ) {
+        Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "Pretraži",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 14.dp).weight(1f),
+        )
+        IconButton(onClick = { Google.start(ctx, Google.voice(ctx)) }) {
+            Icon(
+                painterResource(R.drawable.ic_mic),
+                contentDescription = "Glasovno pretraživanje",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

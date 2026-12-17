@@ -42,6 +42,10 @@ class FeedRepository(context: Context) {
         tmp.renameTo(itemsFile)
     }
 
+    suspend fun refreshWeather() = withContext(Dispatchers.IO) {
+        runCatching { Weather.fetch(prefs.lat, prefs.lon) }.getOrNull()?.let { prefs.weather = it }
+    }
+
     /** Dohvaća sve uključene izvore. Vraća broj članaka. */
     suspend fun refresh(): Int = withContext(Dispatchers.IO) {
         lock.withLock { doRefresh() }
@@ -53,6 +57,8 @@ class FeedRepository(context: Context) {
         val old = load()
         val oldImages = old.filter { it.imageFile != null && File(it.imageFile).exists() }
             .associate { it.link to it }
+
+        val weatherJob = async { runCatching { Weather.fetch(prefs.lat, prefs.lon) }.getOrNull() }
 
         val results = sources.map { s ->
             async {
@@ -79,6 +85,8 @@ class FeedRepository(context: Context) {
                 statuses[s.id] = "Greška: ${e.message ?: e.javaClass.simpleName}"
             }
         }
+
+        weatherJob.await()?.let { prefs.weather = it }
 
         // Ako ništa nije stiglo (npr. nema mreže), zadrži stare vijesti.
         if (fresh.isEmpty()) {

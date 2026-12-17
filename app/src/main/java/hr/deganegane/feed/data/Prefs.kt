@@ -31,6 +31,35 @@ class Prefs(context: Context) {
         get() = sp.getLong("lastUpdate", 0L)
         set(value) = sp.edit().putLong("lastUpdate", value).apply()
 
+    var city: String
+        get() = sp.getString("city", "Čakovec") ?: "Čakovec"
+        set(value) = sp.edit().putString("city", value).apply()
+
+    var lat: Double
+        get() = sp.getFloat("lat", 46.3844f).toDouble()
+        set(value) = sp.edit().putFloat("lat", value.toFloat()).apply()
+
+    var lon: Double
+        get() = sp.getFloat("lon", 16.4339f).toDouble()
+        set(value) = sp.edit().putFloat("lon", value.toFloat()).apply()
+
+    var weather: WeatherNow?
+        get() {
+            if (!sp.contains("w_temp")) return null
+            return WeatherNow(
+                sp.getInt("w_temp", 0), sp.getInt("w_code", 0),
+                sp.getBoolean("w_day", true), sp.getLong("w_time", 0L),
+            )
+        }
+        set(value) {
+            val e = sp.edit()
+            if (value == null) e.remove("w_temp") else e.putInt("w_temp", value.temp)
+                .putInt("w_code", value.code).putBoolean("w_day", value.isDay).putLong("w_time", value.time)
+            e.apply()
+        }
+
+    fun weatherText(): String? = weather?.let { "${Weather.icon(it.code, it.isDay)} ${it.temp}°" }
+
     fun statuses(): Map<String, String> {
         val raw = sp.getString("statuses", null) ?: return emptyMap()
         return try {

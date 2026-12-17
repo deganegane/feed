@@ -37,7 +37,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.rememberCoroutineScope
+import hr.deganegane.feed.data.FeedRepository
 import hr.deganegane.feed.data.Prefs
+import hr.deganegane.feed.data.Weather
+import hr.deganegane.feed.widget.FeedWidgetProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import hr.deganegane.feed.data.Presets
 import hr.deganegane.feed.data.Source
 import hr.deganegane.feed.work.RefreshWorker
@@ -53,6 +60,9 @@ fun SettingsScreen(onBack: () -> Unit) {
     var topic by remember { mutableStateOf("") }
     var rssName by remember { mutableStateOf("") }
     var rssUrl by remember { mutableStateOf("") }
+    var city by remember { mutableStateOf(prefs.city) }
+    var cityMsg by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     fun save(list: List<Source>) {
         sources = list
@@ -152,6 +162,40 @@ fun SettingsScreen(onBack: () -> Unit) {
                             rssName = ""; rssUrl = ""
                         },
                     ) { Text("Dodaj izvor") }
+                }
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Section("Vrijeme")
+                    OutlinedTextField(
+                        value = city, onValueChange = { city = it; cityMsg = null },
+                        label = { Text("Grad") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        enabled = city.isNotBlank(),
+                        onClick = {
+                            val q = city.trim()
+                            scope.launch {
+                                val r = withContext(Dispatchers.IO) { runCatching { Weather.geocode(q) }.getOrNull() }
+                                if (r == null) {
+                                    cityMsg = "Grad nije pronađen"
+                                } else {
+                                    prefs.city = r.first
+                                    prefs.lat = r.second
+                                    prefs.lon = r.third
+                                    city = r.first
+                                    FeedRepository(ctx).refreshWeather()
+                                    FeedWidgetProvider.updateAll(ctx)
+                                    cityMsg = "Spremljeno: ${r.first}"
+                                }
+                            }
+                        },
+                    ) { Text("Spremi grad") }
+                    cityMsg?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
 
