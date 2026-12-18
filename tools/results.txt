@@ -1,0 +1,48 @@
+index	OK 200	items=150	media=0	img=150	Fri, 18 Dec 2026 21:43:00 +0100	
+index-vijesti	OK 200	items=150	media=0	img=150	Fri, 18 Dec 2026 21:43:00 +0100	
+telegram	OK 200	items=10	media=10	img=0	Fri, 18 Dec 2026 20:44:07 +0000	
+n1	OK 200	items=50	media=50	img=50	Fri, 18 Dec 2026 21:43:48 +0100	
+jutarnji	OK 200	items=50	media=100	img=0	Fri, 18 Dec 2026 21:40:00 +0100	
+24sata	OK 200	items=20	media=20	img=20	Fri, 18 Dec 2026 20:41:00 +0000	
+vecernji	OK 200	items=20	media=20	img=0	Fri, 18 Dec 2026 20:36:00 +0000	
+mnovine	OK 200	items=10	media=0	img=155	Fri, 18 Dec 2026 20:30:45 +0000	
+emedjimurje	OK 200	items=24	media=48	img=0	Fri, 18 Dec 2026 21:12:34 +0100	https://emedjimurje.net.hr/feed/
+medjimurjepress	OK 200	items=10	media=0	img=51	Fri, 18 Dec 2026 12:24:54 +0000	
+bug	OK 200	items=50	media=50	img=0	Fri, 18 Dec 2026 20:30:00 Z	
+bug2	OK 200	items=50	media=50	img=0	Fri, 18 Dec 2026 20:30:00 Z	https://www.bug.hr/rss
+mob	OK 200	items=0	media=0	img=86	-	https://mob.hr/var/www/vhosts/mob.hr/domains/mob.hr/public_html/
+netokracija	OK 200	items=10	media=20	img=29	Fri, 18 Dec 2026 13:41:32 +0000	
+zimo	FAIL	HTTPError: HTTP Error 403: Forbidden
+verge-ai	OK 200	items=10	media=0	img=11	2026-12-18T13:00:03+00:00	
+tc-ai	OK 200	items=20	media=0	img=0	Fri, 18 Dec 2026 16:00:00 +0000	
+ars-ai	OK 200	items=20	media=40	img=0	Fri, 18 Dec 2026 17:59:32 +0000	
+vb-ai	FAIL	HTTPError: HTTP Error 429: Too Many Requests
+decoder	OK 200	items=10	media=1	img=10	Fri, 18 Dec 2026 19:14:55 +0000	
+simonw	OK 200	items=30	media=0	img=23	2026-12-18T08:03:51+00:00	
+hf	OK 200	items=100	media=0	img=0	Fri, 18 Dec 2026 05:00:13 GMT	
+openai	OK 200	items=1478	media=0	img=0	Fri, 18 Dec 2026 11:30:00 GMT	
+deepmind	OK 200	items=0	media=0	img=0	-	
+latentspace	OK 200	items=20	media=18	img=43	Fri, 18 Dec 2026 17:59:00 GMT	https://latent.space/feed
+mittr-ai	OK 200	items=10	media=0	img=5	Thu, 17 Dec 2026 09:40:09 +0000	
+gn-claude	OK 200	items=100	media=0	img=0	Thu, 17 Dec 2026 17:02:10 GMT	
+hn-claude	FAIL	TimeoutError: The read operation timed out
+hn-local	OK 200	items=20	media=0	img=0	Fri, 18 Dec 2026 18:48:12 +0000	
+hn-agents	OK 200	items=20	media=0	img=0	Fri, 18 Dec 2026 18:16:57 +0000	
+reddit-localllama	FAIL	HTTPError: HTTP Error 404: Not Found
+reddit-claude	FAIL	HTTPError: HTTP Error 429: Too Many Requests
+ollama	OK 200	items=64	media=0	img=0	Mon, 16 Nov 2026 00:00:00 +0000	
+gsmarena	FAIL	HTTPError: HTTP Error 302: The HTTP server returned a redirect error that would lead to an infinite loop.
+The last 30x error message was:
+Found
+9to5google	OK 200	items=100	media=0	img=100	Fri, 18 Dec 2026 20:12:40 +0000	
+androidauthority	OK 200	items=80	media=80	img=24	Fri, 18 Dec 2026 20:33:47 +0000	
+androidpolice	OK 200	items=10	media=10	img=0	Fri, 18 Dec 2026 20:43:13 GMT	
+androidcentral	OK 200	items=50	media=150	img=224	Fri, 18 Dec 2026 19:52:30 +0000	https://www.androidcentral.com/feeds.xml
+androidcentral2	OK 200	items=50	media=150	img=224	Fri, 18 Dec 2026 19:52:30 +0000	
+phonearena	OK 200	items=50	media=50	img=0	Fri, 18 Dec 2026 11:05:12 -0600	
+phonearena2	OK 200	items=50	media=50	img=0	Fri, 18 Dec 2026 09:45:12 -0600	
+9to5mac	OK 200	items=100	media=0	img=100	Fri, 18 Dec 2026 20:42:33 +0000	
+macrumors	OK 200	items=20	media=0	img=42	Fri, 18 Dec 2026 20:40:27 +0000	
+verge	OK 200	items=10	media=0	img=12	2026-12-18T20:18:18+00:00	
+ars	OK 200	items=20	media=40	img=2	Fri, 18 Dec 2026 19:40:03 +0000	
+engadget	OK 200	items=20	media=40	img=20	Fri, 18 Dec 2026 20:30:00 +0000	
