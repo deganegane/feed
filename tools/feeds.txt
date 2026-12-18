@@ -1,3 +1,11 @@
-hn-ai https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=30&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E40&query=Claude+Anthropic+Ollama+llama.cpp+LLM+LLMs&optionalWords=Claude+Anthropic+Ollama+llama.cpp+LLM+LLMs
-hn-agents https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=30&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E50&query=agent+agents+agentic+MCP&optionalWords=agent+agents+agentic+MCP
-hn-plain https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=30&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E40&query=Claude
+anthropic https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=12&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E40&query=Anthropic
+ollama https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=12&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E20&query=Ollama
+llamacpp https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=12&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E20&query=llama.cpp
+localllm https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=12&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E20&query=local+LLM
+localmodel https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=12&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E20&query=local+model
+gguf https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=12&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E20&query=GGUF
+openweights https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=12&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E20&query=open+weights
+aiagent https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=12&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E40&query=AI+agent
+codingagent https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=12&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E40&query=coding+agent
+agentic https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=12&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E40&query=agentic
+mcp https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=12&restrictSearchableAttributes=title&typoTolerance=false&numericFilters=points%3E40&query=MCP
