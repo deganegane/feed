@@ -127,7 +127,9 @@ fun FeedScreen(onSettings: () -> Unit) {
             weather = prefs.weather
         }
         val stale = System.currentTimeMillis() - prefs.lastUpdate > 30 * 60_000L
-        if (items.isEmpty() || stale || prefs.dirty) refresh()
+        // Članci spremljeni starijom verzijom nemaju temu, pa ih treba dohvatiti ponovno.
+        val oldFormat = items.any { it.topic.isEmpty() }
+        if (items.isEmpty() || stale || oldFormat || prefs.dirty) refresh()
     }
 
     val topics = remember(items) {
