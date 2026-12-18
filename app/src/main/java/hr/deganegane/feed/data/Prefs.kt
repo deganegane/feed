@@ -10,18 +10,39 @@ class Prefs(context: Context) {
     var sources: List<Source>
         get() {
             val raw = sp.getString("sources", null) ?: return Presets.defaults
-            return try {
+            val stored = try {
                 val arr = JSONArray(raw)
                 (0 until arr.length()).map { Source.fromJson(arr.getJSONObject(it)) }
             } catch (e: Exception) {
-                Presets.defaults
+                return Presets.defaults
             }
+            // Ugrađeni izvori prate popis u aplikaciji (adresa, naziv, tema), a korisnik
+            // zadržava samo to je li izvor uključen. Novi ugrađeni izvori se dodaju.
+            val known = stored.map { it.id }.toSet()
+            val synced = stored.mapNotNull { s ->
+                if (s.custom) {
+                    if (s.topic.isEmpty()) s.copy(topic = Topics.MINE) else s
+                } else {
+                    Presets.byId[s.id]?.let { p -> s.copy(name = p.name, url = p.url, topic = p.topic) }
+                }
+            }
+            return synced + Presets.defaults.filter { it.id !in known }
         }
         set(value) {
             val arr = JSONArray()
             value.forEach { arr.put(it.toJson()) }
-            sp.edit().putString("sources", arr.toString()).apply()
+            sp.edit().putString("sources", arr.toString()).putBoolean("dirty", true).apply()
         }
+
+    /** Izvori su promijenjeni, feed treba osvježiti. */
+    var dirty: Boolean
+        get() = sp.getBoolean("dirty", false)
+        set(value) = sp.edit().putBoolean("dirty", value).apply()
+
+    /** Poluprozirna pozadina feeda sa zamućenim početnim zaslonom iza. */
+    var glass: Boolean
+        get() = sp.getBoolean("glass", true)
+        set(value) = sp.edit().putBoolean("glass", value).apply()
 
     var intervalMin: Int
         get() = sp.getInt("interval", 60)

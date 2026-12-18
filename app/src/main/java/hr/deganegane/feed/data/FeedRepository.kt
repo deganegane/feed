@@ -3,6 +3,8 @@ package hr.deganegane.feed.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -26,6 +28,7 @@ class FeedRepository(context: Context) {
     private val prefs = Prefs(ctx)
     private val itemsFile = File(ctx.filesDir, "items.json")
     private val imgDir = File(ctx.cacheDir, "img").apply { mkdirs() }
+    private val iconDir = File(ctx.filesDir, "icons").apply { mkdirs() }
 
     fun load(): List<FeedItem> = try {
         val arr = JSONArray(itemsFile.readText())
@@ -42,6 +45,15 @@ class FeedRepository(context: Context) {
         tmp.renameTo(itemsFile)
     }
 
+    /** Isključuje izvor i miče njegove članke iz spremljenog feeda. */
+    fun hideSource(id: String): List<FeedItem> {
+        prefs.sources = prefs.sources.map { if (it.id == id) it.copy(enabled = false) else it }
+        prefs.dirty = false
+        val left = load().filter { it.sourceId != id }
+        save(left)
+        return left
+    }
+
     suspend fun refreshWeather() = withContext(Dispatchers.IO) {
         runCatching { Weather.fetch(prefs.lat, prefs.lon) }.getOrNull()?.let { prefs.weather = it }
     }
@@ -53,12 +65,13 @@ class FeedRepository(context: Context) {
 
     private suspend fun doRefresh(): Int = coroutineScope {
         val now = System.currentTimeMillis()
+        prefs.dirty = false
         val sources = prefs.sources.filter { it.enabled }
         val old = load()
         val oldImages = old.filter {
-            it.imageFile != null && it.imageFile.endsWith(IMG_SUFFIX) && File(it.imageFile).exists()
-        }
-            .associate { it.link to it }
+            val f = it.imageFile
+            f != null && f.endsWith(IMG_SUFFIX) && File(f).exists()
+        }.associateBy { it.link }
 
         val weatherJob = async { runCatching { Weather.fetch(prefs.lat, prefs.lon) }.getOrNull() }
 
@@ -70,18 +83,26 @@ class FeedRepository(context: Context) {
 
         val statuses = mutableMapOf<String, String>()
         val fresh = mutableListOf<FeedItem>()
+        val hosts = HashMap<String, String>()
         for ((s, r) in results) {
             r.onSuccess { raws ->
                 statuses[s.id] = "OK · ${raws.size} članaka"
-                raws.take(20).forEachIndexed { i, raw ->
+                raws.take(PER_SOURCE).forEachIndexed { i, raw ->
+                    val linkHost = host(raw.link)
+                    // Hacker News vodi na izvorni članak, pa je izvor stranica članka.
+                    val name = raw.sourceName ?: if (s.id.startsWith("hn-") && linkHost != null) linkHost else s.name
                     fresh += FeedItem(
                         title = raw.title,
                         link = raw.link,
-                        source = raw.sourceName ?: s.name,
+                        source = name,
                         time = if (raw.time > 0) raw.time else now - i * 60_000L,
                         imageUrl = raw.image,
                         imageFile = null,
+                        sourceId = s.id,
+                        topic = s.topic.ifEmpty { Topics.MINE },
                     )
+                    val iconHost = host(raw.sourceUrl) ?: linkHost
+                    if (iconHost != null && iconHost != GOOGLE_NEWS) hosts[raw.link] = iconHost
                 }
             }.onFailure { e ->
                 statuses[s.id] = "Greška: ${e.message ?: e.javaClass.simpleName}"
@@ -96,33 +117,82 @@ class FeedRepository(context: Context) {
             return@coroutineScope old.size
         }
 
-        val merged = fresh
-            .filter { it.time <= now + 3_600_000L }
-            .distinctBy { it.link }
-            .distinctBy { it.title.lowercase() }
-            .sortedByDescending { it.time }
-            .take(60)
+        val merged = mix(fresh, now)
 
         val sem = Semaphore(6)
+        val iconJobs = merged.mapNotNull { hosts[it.link] }.distinct().map { h ->
+            async { sem.withPermit { h to runCatching { downloadIcon(h) }.getOrNull() } }
+        }
         val withImages = merged.mapIndexed { index, item ->
             async {
                 val cached = oldImages[item.link]
                 if (cached != null) return@async item.copy(imageFile = cached.imageFile, imageUrl = cached.imageUrl)
                 sem.withPermit {
-                    val url = item.imageUrl ?: if (index < 40) runCatching { ogImage(item.link) }.getOrNull() else null
+                    val canScrape = index < OG_LIMIT && host(item.link) != GOOGLE_NEWS
+                    val url = item.imageUrl ?: if (canScrape) runCatching { ogImage(item.link) }.getOrNull() else null
                     val file = url?.let { runCatching { downloadImage(it) }.getOrNull() }
                     item.copy(imageUrl = url, imageFile = file)
                 }
             }
         }.awaitAll()
+        val icons = iconJobs.awaitAll().toMap()
+        val done = withImages.map { item -> item.copy(icon = hosts[item.link]?.let { icons[it] }) }
 
-        save(withImages)
-        val keep = withImages.mapNotNull { it.imageFile }.toSet()
+        save(done)
+        val keep = done.mapNotNull { it.imageFile }.toSet()
         imgDir.listFiles()?.forEach { if (it.absolutePath !in keep) it.delete() }
 
         prefs.setStatuses(statuses)
         prefs.lastUpdate = now
-        withImages.size
+        done.size
+    }
+
+    /**
+     * Teme se izmjenjuju (Hrvatska, AI, Mobiteli, Tech…), unutar teme idu najnovije vijesti,
+     * a isti izvor ne dolazi dvaput zaredom. Tako portali koji objavljuju svakih par minuta
+     * ne zatrpaju rjeđe izvore.
+     */
+    private fun mix(all: List<FeedItem>, now: Long): List<FeedItem> {
+        val byTopic = all
+            .filter { it.time <= now + 3_600_000L && now - it.time < MAX_AGE }
+            .distinctBy { it.link }
+            .distinctBy { it.title.lowercase() }
+            .groupBy { it.topic }
+        val order = Topics.order + byTopic.keys.filter { it !in Topics.order }
+        val queues = order.mapNotNull { topic ->
+            byTopic[topic]?.let { ArrayDeque(spread(it.sortedByDescending { item -> item.time })) }
+        }
+        val out = ArrayList<FeedItem>()
+        while (out.size < MAX_TOTAL && queues.any { it.isNotEmpty() }) {
+            for (q in queues) {
+                val item = q.removeFirstOrNull() ?: continue
+                out += item
+                if (out.size >= MAX_TOTAL) break
+            }
+        }
+        return out
+    }
+
+    private fun spread(sorted: List<FeedItem>): List<FeedItem> {
+        val rest = sorted.toMutableList()
+        val out = ArrayList<FeedItem>(rest.size)
+        var last: String? = null
+        while (rest.isNotEmpty()) {
+            val found = rest.indexOfFirst { it.sourceId != last }
+            val item = rest.removeAt(if (found < 0) 0 else found)
+            out += item
+            last = item.sourceId
+        }
+        return out
+    }
+
+    private fun host(url: String?): String? {
+        if (url.isNullOrBlank()) return null
+        return try {
+            URL(url).host.removePrefix("www.").ifBlank { null }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun <T> fetch(url: String, block: (InputStream) -> T): T {
@@ -161,6 +231,20 @@ class FeedRepository(context: Context) {
         }
     }
 
+    private fun readAll(input: InputStream, limit: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        var total = 0
+        while (true) {
+            val n = input.read(buf)
+            if (n <= 0) break
+            out.write(buf, 0, n)
+            total += n
+            if (total > limit) throw IOException("Prevelika datoteka")
+        }
+        return out.toByteArray()
+    }
+
     private fun ogImage(pageUrl: String): String? {
         val head = fetch(pageUrl) { input ->
             val buf = ByteArray(256 * 1024)
@@ -182,19 +266,7 @@ class FeedRepository(context: Context) {
     }
 
     private fun downloadImage(url: String): String? {
-        val bytes = fetch(url) { input ->
-            val out = ByteArrayOutputStream()
-            val buf = ByteArray(16 * 1024)
-            var total = 0
-            while (true) {
-                val n = input.read(buf)
-                if (n <= 0) break
-                out.write(buf, 0, n)
-                total += n
-                if (total > 10 * 1024 * 1024) throw IOException("Prevelika slika")
-            }
-            out.toByteArray()
-        }
+        val bytes = fetch(url) { readAll(it, 10 * 1024 * 1024) }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth < 200 || bounds.outHeight < 100) return null
@@ -209,14 +281,26 @@ class FeedRepository(context: Context) {
         } else bmp
         val flat = if (scaled.hasAlpha()) {
             val out = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
-            android.graphics.Canvas(out).apply {
-                drawColor(android.graphics.Color.WHITE)
+            Canvas(out).apply {
+                drawColor(Color.WHITE)
                 drawBitmap(scaled, 0f, 0f, null)
             }
             out
         } else scaled
         val file = File(imgDir, sha1(url) + IMG_SUFFIX)
         file.outputStream().use { flat.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+        return file.absolutePath
+    }
+
+    /** Ikona stranice (favicon); sprema se trajno jer se rijetko mijenja. */
+    private fun downloadIcon(host: String): String? {
+        val file = File(iconDir, host.replace(Regex("[^A-Za-z0-9.-]"), "_") + ".png")
+        if (file.exists() && file.length() > 0) return file.absolutePath
+        val bytes = fetch("https://www.google.com/s2/favicons?sz=64&domain=$host") { readAll(it, 512 * 1024) }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth < 24) return null
+        file.writeBytes(bytes)
         return file.absolutePath
     }
 
@@ -245,6 +329,11 @@ class FeedRepository(context: Context) {
         private val lock = Mutex()
         private const val TARGET_W = 720
         private const val IMG_SUFFIX = "-v2.jpg"
+        private const val PER_SOURCE = 10
+        private const val MAX_TOTAL = 140
+        private const val OG_LIMIT = 70
+        private const val MAX_AGE = 5 * 24 * 3_600_000L
+        private const val GOOGLE_NEWS = "news.google.com"
         private const val UA =
             "Mozilla/5.0 (Linux; Android 16; Pixel 10 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
         private val metaRegexes = listOf(

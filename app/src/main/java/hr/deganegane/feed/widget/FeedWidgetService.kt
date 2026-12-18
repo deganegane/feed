@@ -36,6 +36,13 @@ class FeedWidgetService : RemoteViewsService() {
             } else {
                 v.setViewVisibility(R.id.image, View.GONE)
             }
+            val icon = item.icon?.let { ImageUtil.decode(it, 64, rgb565 = false) }
+            if (icon != null) {
+                v.setImageViewBitmap(R.id.icon, icon)
+                v.setViewVisibility(R.id.icon, View.VISIBLE)
+            } else {
+                v.setViewVisibility(R.id.icon, View.GONE)
+            }
             v.setOnClickFillInIntent(
                 R.id.card,
                 Intent().putExtra(OpenLinkActivity.EXTRA_URL, item.link),

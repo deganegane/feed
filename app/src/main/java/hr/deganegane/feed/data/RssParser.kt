@@ -18,7 +18,11 @@ object RssParser {
         val time: Long,
         val image: String?,
         val sourceName: String?,
+        val sourceUrl: String?,
     )
+
+    /** Dovoljno za feed; veliki RSS-ovi (stotine članaka) ne čitaju se do kraja. */
+    private const val MAX_ITEMS = 40
 
     private val imgRegex = Regex("""<img[^>]+src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
 
@@ -35,6 +39,7 @@ object RssParser {
         var image: String? = null
         var html = ""
         var src: String? = null
+        var srcUrl: String? = null
 
         var event = p.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
@@ -42,7 +47,7 @@ object RssParser {
                 val n = p.name.lowercase(Locale.ROOT)
                 if (n == "item" || n == "entry") {
                     inItem = true
-                    title = ""; link = ""; date = ""; image = null; html = ""; src = null
+                    title = ""; link = ""; date = ""; image = null; html = ""; src = null; srcUrl = null
                 } else if (inItem) {
                     when (n) {
                         "title" -> title = text(p)
@@ -80,7 +85,10 @@ object RssParser {
                             val t = text(p)
                             if (html.isEmpty() || n == "content:encoded") html = t
                         }
-                        "source" -> src = text(p)
+                        "source" -> {
+                            srcUrl = p.getAttributeValue(null, "url")
+                            src = text(p)
+                        }
                     }
                 }
             } else if (event == XmlPullParser.END_TAG) {
@@ -95,7 +103,9 @@ object RssParser {
                             time = parseDate(date.trim()),
                             image = image?.let { decodeAmp(it) } ?: imgFromHtml(html),
                             sourceName = source,
+                            sourceUrl = srcUrl,
                         )
+                        if (out.size >= MAX_ITEMS) return out
                     }
                 }
             }

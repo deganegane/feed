@@ -1,6 +1,8 @@
 # Feed
 
-Vijesti u stilu Google Discovera kao widget preko cijele lijeve stranice Smart Launchera, plus aplikacija preko cijelog ekrana.
+Osobni feed vijesti za Smart Launcher: aplikacija preko cijelog ekrana koja se otvara gestom, plus widget.
+
+Teme (Hrvatska, AI, Mobiteli, Tech) se izmjenjuju u feedu i mogu se filtrirati. Izvori se uključuju i dodaju u postavkama; ugrađeni popis je u `app/src/main/java/hr/deganegane/feed/data/Model.kt`.
 
 ## Instalacija
 
