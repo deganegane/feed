@@ -16,7 +16,10 @@ def check(line):
         with urllib.request.urlopen(req, timeout=25) as r:
             body = r.read(4_000_000).decode("utf-8", "replace")
             code, final = r.status, r.geturl()
-        items = len(re.findall(r"<(?:item|entry)[\s>]", body))
+        items = len(re.findall(r"<(?:item|entry)[\s>]", body)) + body.count('"objectID"')
+        titles = re.findall(r'"title":"((?:[^"\\]|\\.)*)"', body)[:6]
+        if titles:
+            print(name, "TITLES", " | ".join(titles), flush=True)
         media = len(re.findall(r"<(?:media:content|media:thumbnail|enclosure)\b", body))
         imgs = len(re.findall(r"(?:&lt;|<)img\b", body))
         dates = re.findall(r"<(?:pubDate|published|updated|dc:date)>([^<]+)<", body)
