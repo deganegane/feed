@@ -11,6 +11,13 @@ Vijesti u stilu Google Discovera kao widget preko cijele lijeve stranice Smart L
 
 Svaki novi push na `main` izgradi novu verziju koja se instalira preko stare (potpisuje se istim ključem `app/feed.jks`).
 
+## Preko cijelog ekrana (gesta)
+
+1. Smart Launcher → Upravitelj stranica: ukloni stranicu s lijeve strane.
+2. Smart Launcher → Geste → povlačenje udesno → pokreni aplikaciju → **Feed**.
+
+Feed klizne slijeva preko cijelog ekrana, a zatvara se povlačenjem ulijevo ili gestom za natrag.
+
 ## Postavljanje widgeta
 
 1. Smart Launcher → postavke → isključi Google feed / panel s vijestima.

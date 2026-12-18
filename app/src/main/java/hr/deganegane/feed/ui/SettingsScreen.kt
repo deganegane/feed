@@ -240,12 +240,19 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Section("Preko cijelog ekrana (gesta)")
+                    Text(
+                        "1. Smart Launcher → Upravitelj stranica: ukloni stranicu s lijeve strane.\n" +
+                            "2. Smart Launcher → Geste → povlačenje udesno → pokreni aplikaciju → Feed.\n" +
+                            "Feed tada klizne slijeva preko cijelog ekrana. Zatvaraš ga povlačenjem ulijevo ili gestom za natrag.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Section("Widget na lijevoj stranici")
                     Text(
-                        "1. U Smart Launcheru isključi Google feed / panel s vijestima.\n" +
-                            "2. Dodaj novu početnu stranicu skroz lijevo.\n" +
-                            "3. Dugo pritisni prazno mjesto → Widgeti → Feed.\n" +
-                            "4. Razvuci widget preko cijele stranice.",
+                        "1. Dodaj novu početnu stranicu skroz lijevo.\n" +
+                            "2. Dugo pritisni prazno mjesto → Widgeti → Feed.\n" +
+                            "3. Razvuci widget preko cijele stranice.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
