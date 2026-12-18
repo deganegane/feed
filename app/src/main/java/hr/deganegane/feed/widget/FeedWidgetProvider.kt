@@ -37,8 +37,20 @@ class FeedWidgetProvider : AppWidgetProvider() {
         const val ACTION_REFRESH = "hr.deganegane.feed.REFRESH"
 
         private fun subtitle(ctx: Context): String {
-            val last = Prefs(ctx).lastUpdate
-            return if (last > 0) "${TimeFmt.today()} · ${TimeFmt.clock(last)}" else TimeFmt.today()
+            val prefs = Prefs(ctx)
+            val last = prefs.lastUpdate
+            val updated = if (last > 0) "Ažurirano ${TimeFmt.clock(last)}" else ""
+            return if (prefs.headerStyle == 3) {
+                if (last > 0) "${TimeFmt.today()} · ${TimeFmt.clock(last)}" else TimeFmt.today()
+            } else {
+                updated
+            }
+        }
+
+        /** Vlastiti naslov ako je odabran, inače datum (pozdrav bi na widgetu zastario). */
+        private fun heading(ctx: Context): String {
+            val prefs = Prefs(ctx)
+            return if (prefs.headerStyle == 3) prefs.headerText.ifBlank { "Danas" } else TimeFmt.today()
         }
 
         fun build(ctx: Context, widgetId: Int): RemoteViews {
@@ -75,6 +87,7 @@ class FeedWidgetProvider : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.header, open)
 
             v.setTextViewText(R.id.subtitle, subtitle(ctx))
+            v.setTextViewText(R.id.heading, heading(ctx))
 
             val prefs = Prefs(ctx)
             when (prefs.widgetStyle) {

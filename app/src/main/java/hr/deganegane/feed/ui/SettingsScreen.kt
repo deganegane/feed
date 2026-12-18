@@ -1,5 +1,6 @@
 package hr.deganegane.feed.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -64,6 +66,8 @@ fun SettingsScreen(onBack: () -> Unit, glass: Boolean, onGlass: (Boolean) -> Uni
     var rssUrl by remember { mutableStateOf("") }
     var city by remember { mutableStateOf(prefs.city) }
     var style by remember { mutableIntStateOf(prefs.widgetStyle) }
+    var headerStyle by remember { mutableIntStateOf(prefs.headerStyle) }
+    var headerText by remember { mutableStateOf(prefs.headerText) }
     var cityMsg by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -108,6 +112,39 @@ fun SettingsScreen(onBack: () -> Unit, glass: Boolean, onGlass: (Boolean) -> Uni
                         },
                         trailingContent = { Switch(checked = glass, onCheckedChange = onGlass) },
                     )
+                    Text(
+                        "Naslov feeda",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    ) {
+                        listOf("Pozdrav", "Datum", "Vrijeme", "Vlastiti", "Bez naslova").forEachIndexed { i, label ->
+                            FilterChip(
+                                selected = headerStyle == i,
+                                onClick = {
+                                    headerStyle = i
+                                    prefs.headerStyle = i
+                                    FeedWidgetProvider.updateAll(ctx)
+                                },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                    if (headerStyle == 3) {
+                        OutlinedTextField(
+                            value = headerText,
+                            onValueChange = {
+                                headerText = it
+                                prefs.headerText = it
+                            },
+                            label = { Text("Tekst naslova") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Text(
                         "Widget",
                         style = MaterialTheme.typography.labelLarge,

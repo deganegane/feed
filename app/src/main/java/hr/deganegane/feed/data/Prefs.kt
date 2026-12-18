@@ -44,6 +44,15 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("glass", true)
         set(value) = sp.edit().putBoolean("glass", value).apply()
 
+    /** Naslov feeda: 0 pozdrav, 1 datum, 2 vrijeme, 3 vlastiti tekst, 4 bez naslova. */
+    var headerStyle: Int
+        get() = sp.getInt("headerStyle", 0)
+        set(value) = sp.edit().putInt("headerStyle", value).apply()
+
+    var headerText: String
+        get() = sp.getString("headerText", "Danas") ?: "Danas"
+        set(value) = sp.edit().putString("headerText", value).apply()
+
     var intervalMin: Int
         get() = sp.getInt("interval", 60)
         set(value) = sp.edit().putInt("interval", value).apply()

@@ -2,6 +2,7 @@ package hr.deganegane.feed.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -28,6 +29,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,6 +78,7 @@ private class Jobs {
 class MainActivity : ComponentActivity() {
     private val panel = PanelState()
     private var enterTick by mutableIntStateOf(0)
+    private var session by mutableLongStateOf(0L)
     private var blurOk by mutableStateOf(false)
     private var leftForChild = false
     private val blurListener = Consumer<Boolean> { blurOk = it }
@@ -107,6 +110,7 @@ class MainActivity : ComponentActivity() {
                     App(
                         panel = panel,
                         enterTick = enterTick,
+                        session = session,
                         glassPref = glassPref,
                         onGlass = {
                             glassPref = it
@@ -143,6 +147,7 @@ class MainActivity : ComponentActivity() {
         } else {
             panel.p = 0f
             enterTick++
+            session = SystemClock.elapsedRealtimeNanos()
         }
         panel.x = 0f
     }
@@ -169,6 +174,7 @@ fun FeedTheme(content: @Composable () -> Unit) {
 private fun App(
     panel: PanelState,
     enterTick: Int,
+    session: Long,
     glassPref: Boolean,
     onGlass: (Boolean) -> Unit,
     onClosed: () -> Unit,
@@ -255,7 +261,7 @@ private fun App(
         if (settings) {
             SettingsScreen(onBack = { settings = false }, glass = glassPref, onGlass = onGlass)
         } else {
-            FeedScreen(onSettings = { settings = true })
+            FeedScreen(session = session, onSettings = { settings = true })
         }
     }
 }

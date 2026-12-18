@@ -22,6 +22,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import kotlin.random.Random
 
 class FeedRepository(context: Context) {
     private val ctx = context.applicationContext
@@ -29,6 +30,7 @@ class FeedRepository(context: Context) {
     private val itemsFile = File(ctx.filesDir, "items.json")
     private val imgDir = File(ctx.cacheDir, "img").apply { mkdirs() }
     private val iconDir = File(ctx.filesDir, "icons").apply { mkdirs() }
+    private val seen = SeenStore(ctx)
 
     fun load(): List<FeedItem> = try {
         val arr = JSONArray(itemsFile.readText())
@@ -58,20 +60,33 @@ class FeedRepository(context: Context) {
         runCatching { Weather.fetch(prefs.lat, prefs.lon) }.getOrNull()?.let { prefs.weather = it }
     }
 
-    /** Dohvaća sve uključene izvore. Vraća broj članaka. */
-    suspend fun refresh(): Int = withContext(Dispatchers.IO) {
-        lock.withLock { doRefresh() }
+    fun markSeen(links: Collection<String>) = seen.add(links)
+
+    /** Već viđene članke seli na kraj popisa, bez dohvaćanja s mreže. */
+    fun demoteSeen(): List<FeedItem> {
+        val items = load()
+        val seenLinks = seen.links()
+        val (old, fresh) = items.partition { it.link in seenLinks }
+        if (old.isEmpty() || fresh.isEmpty()) return items
+        val out = fresh + old
+        save(out)
+        return out
     }
 
-    private suspend fun doRefresh(): Int = coroutineScope {
+    /**
+     * Dohvaća sve uključene izvore. Popis se sprema čim je složen (onProgress), a slike
+     * koje još nisu na disku stižu nakon toga u skupinama. Vraća broj članaka.
+     */
+    suspend fun refresh(onProgress: (suspend () -> Unit)? = null): Int = withContext(Dispatchers.IO) {
+        lock.withLock { doRefresh(onProgress) }
+    }
+
+    private suspend fun doRefresh(onProgress: (suspend () -> Unit)?): Int = coroutineScope {
         val now = System.currentTimeMillis()
         prefs.dirty = false
         val sources = prefs.sources.filter { it.enabled }
         val old = load()
-        val oldImages = old.filter {
-            val f = it.imageFile
-            f != null && f.endsWith(IMG_SUFFIX) && File(f).exists()
-        }.associateBy { it.link }
+        val oldByLink = old.associateBy { it.link }
 
         val weatherJob = async { runCatching { Weather.fetch(prefs.lat, prefs.lon) }.getOrNull() }
 
@@ -110,57 +125,91 @@ class FeedRepository(context: Context) {
         }
 
         weatherJob.await()?.let { prefs.weather = it }
+        prefs.setStatuses(statuses)
 
         // Ako ništa nije stiglo (npr. nema mreže), zadrži stare vijesti.
-        if (fresh.isEmpty()) {
-            prefs.setStatuses(statuses)
-            return@coroutineScope old.size
-        }
+        if (fresh.isEmpty()) return@coroutineScope old.size
 
-        val merged = mix(fresh, now)
+        // 1) Popis je spreman odmah, sa slikama i ikonama koje su već na disku.
+        val current = mix(fresh, now, seen.links()).map { item ->
+            val prev = oldByLink[item.link]
+            val file = prev?.imageFile?.takeIf { it.endsWith(IMG_SUFFIX) && File(it).exists() }
+            item.copy(
+                imageUrl = item.imageUrl ?: prev?.imageUrl,
+                imageFile = file,
+                imageTried = file != null || prev?.imageTried == true,
+                icon = hosts[item.link]?.let { iconPath(it) },
+            )
+        }.toMutableList()
+        save(current)
+        prefs.lastUpdate = now
+        onProgress?.invoke()
 
+        // 2) Ikone stranica i slike koje nedostaju, redom od vrha.
         val sem = Semaphore(6)
-        val iconJobs = merged.mapNotNull { hosts[it.link] }.distinct().map { h ->
-            async { sem.withPermit { h to runCatching { downloadIcon(h) }.getOrNull() } }
+        val iconJob = async {
+            current.mapNotNull { hosts[it.link] }.distinct().filter { iconPath(it) == null }.map { h ->
+                async { sem.withPermit { runCatching { downloadIcon(h) } } }
+            }.awaitAll()
         }
-        val withImages = merged.mapIndexed { index, item ->
-            async {
-                val cached = oldImages[item.link]
-                if (cached != null) return@async item.copy(imageFile = cached.imageFile, imageUrl = cached.imageUrl)
-                sem.withPermit {
-                    val canScrape = index < OG_LIMIT && host(item.link) != GOOGLE_NEWS
-                    val url = item.imageUrl ?: if (canScrape) runCatching { ogImage(item.link) }.getOrNull() else null
-                    val file = url?.let { runCatching { downloadImage(it) }.getOrNull() }
-                    item.copy(imageUrl = url, imageFile = file)
+        fun applyIcons() {
+            for (i in current.indices) {
+                val item = current[i]
+                if (item.icon == null) {
+                    val path = hosts[item.link]?.let { iconPath(it) }
+                    if (path != null) current[i] = item.copy(icon = path)
                 }
             }
-        }.awaitAll()
-        val icons = iconJobs.awaitAll().toMap()
-        val done = withImages.map { item -> item.copy(icon = hosts[item.link]?.let { icons[it] }) }
+        }
+        val missing = current.indices.filter { !current[it].imageTried }
+        for (chunk in missing.chunked(8)) {
+            val done = chunk.map { index ->
+                val item = current[index]
+                async { sem.withPermit { index to resolveImage(item, index) } }
+            }.awaitAll()
+            for ((index, item) in done) current[index] = item
+            applyIcons()
+            save(current)
+            onProgress?.invoke()
+        }
+        iconJob.await()
+        applyIcons()
+        save(current)
 
-        save(done)
-        val keep = done.mapNotNull { it.imageFile }.toSet()
+        val keep = current.mapNotNull { it.imageFile }.toSet()
         imgDir.listFiles()?.forEach { if (it.absolutePath !in keep) it.delete() }
+        current.size
+    }
 
-        prefs.setStatuses(statuses)
-        prefs.lastUpdate = now
-        done.size
+    private fun resolveImage(item: FeedItem, index: Int): FeedItem {
+        var url = item.imageUrl
+        if (url == null) {
+            // Preduboko u popisu ili Google News: ostaje neoznačeno, pa se pokuša kad dođe na red.
+            val canScrape = index < OG_LIMIT && host(item.link) != GOOGLE_NEWS
+            if (!canScrape) return item
+            url = runCatching { ogImage(item.link) }.getOrNull()
+        }
+        val file = url?.let { runCatching { downloadImage(it) }.getOrNull() }
+        return item.copy(imageUrl = url, imageFile = file, imageTried = true)
     }
 
     /**
-     * Teme se izmjenjuju (Hrvatska, AI, Mobiteli, Tech…), unutar teme idu najnovije vijesti,
-     * a isti izvor ne dolazi dvaput zaredom. Tako portali koji objavljuju svakih par minuta
-     * ne zatrpaju rjeđe izvore.
+     * Teme se izmjenjuju (Hrvatska, AI, Mobiteli, Tech…). Unutar teme prvo idu članci koje
+     * još nisi vidio, svježiji ispred starijih, a unutar istog razdoblja izmiješano da jedan
+     * portal ne drži vrh. Isti izvor ne dolazi dvaput zaredom.
      */
-    private fun mix(all: List<FeedItem>, now: Long): List<FeedItem> {
+    private fun mix(all: List<FeedItem>, now: Long, seenLinks: Set<String>): List<FeedItem> {
         val byTopic = all
-            .filter { it.time <= now + 3_600_000L && now - it.time < MAX_AGE }
+            .filter { it.time <= now + HOUR && now - it.time < MAX_AGE }
             .distinctBy { it.link }
             .distinctBy { it.title.lowercase() }
             .groupBy { it.topic }
         val order = Topics.order + byTopic.keys.filter { it !in Topics.order }
         val queues = order.mapNotNull { topic ->
-            byTopic[topic]?.let { ArrayDeque(spread(it.sortedByDescending { item -> item.time })) }
+            byTopic[topic]?.let { list ->
+                val (old, fresh) = list.partition { it.link in seenLinks }
+                ArrayDeque(spread(rank(fresh, now)) + spread(rank(old, now)))
+            }
         }
         val out = ArrayList<FeedItem>()
         while (out.size < MAX_TOTAL && queues.any { it.isNotEmpty() }) {
@@ -172,6 +221,20 @@ class FeedRepository(context: Context) {
         }
         return out
     }
+
+    private fun rank(items: List<FeedItem>, now: Long): List<FeedItem> =
+        items.sortedWith(compareBy<FeedItem>({ bucket(now - it.time) }, { shuffleKey(it.link) }))
+
+    private fun bucket(age: Long): Int = when {
+        age < 4 * HOUR -> 0
+        age < 12 * HOUR -> 1
+        age < 24 * HOUR -> 2
+        age < 48 * HOUR -> 3
+        else -> 4
+    }
+
+    /** Stalan nasumičan poredak po članku: isti između osvježavanja, pa slike ostaju na disku. */
+    private fun shuffleKey(link: String): Int = Random(link.hashCode().toLong()).nextInt()
 
     private fun spread(sorted: List<FeedItem>): List<FeedItem> {
         val rest = sorted.toMutableList()
@@ -302,16 +365,19 @@ class FeedRepository(context: Context) {
         return file.absolutePath
     }
 
+    private fun iconFile(host: String) = File(iconDir, host.replace(Regex("[^A-Za-z0-9.-]"), "_") + ".png")
+
+    private fun iconPath(host: String): String? =
+        iconFile(host).takeIf { it.exists() && it.length() > 0 }?.absolutePath
+
     /** Ikona stranice (favicon); sprema se trajno jer se rijetko mijenja. */
-    private fun downloadIcon(host: String): String? {
-        val file = File(iconDir, host.replace(Regex("[^A-Za-z0-9.-]"), "_") + ".png")
-        if (file.exists() && file.length() > 0) return file.absolutePath
+    private fun downloadIcon(host: String) {
+        val file = iconFile(host)
+        if (file.exists() && file.length() > 0) return
         val bytes = fetch("https://www.google.com/s2/favicons?sz=64&domain=$host") { readAll(it, 512 * 1024) }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth < 24) return null
-        file.writeBytes(bytes)
-        return file.absolutePath
+        if (bounds.outWidth >= 24) file.writeBytes(bytes)
     }
 
     private fun isMostlyTransparent(b: Bitmap): Boolean {
@@ -339,10 +405,11 @@ class FeedRepository(context: Context) {
         private val lock = Mutex()
         private const val TARGET_W = 720
         private const val IMG_SUFFIX = "-v2.jpg"
-        private const val PER_SOURCE = 10
-        private const val MAX_TOTAL = 140
-        private const val OG_LIMIT = 70
-        private const val MAX_AGE = 5 * 24 * 3_600_000L
+        private const val PER_SOURCE = 25
+        private const val MAX_TOTAL = 100
+        private const val OG_LIMIT = 60
+        private const val HOUR = 3_600_000L
+        private const val MAX_AGE = 5 * 24 * HOUR
         private const val GOOGLE_NEWS = "news.google.com"
         private const val UA =
             "Mozilla/5.0 (Linux; Android 16; Pixel 10 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"

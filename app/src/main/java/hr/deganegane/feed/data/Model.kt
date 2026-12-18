@@ -46,6 +46,8 @@ data class FeedItem(
     val sourceId: String = "",
     val topic: String = "",
     val icon: String? = null,
+    /** Slika je već tražena (našla se ili ne), pa se ne pokušava ponovno. */
+    val imageTried: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("title", title).put("link", link).put("source", source).put("time", time)
@@ -53,6 +55,7 @@ data class FeedItem(
         .put("imageFile", imageFile ?: JSONObject.NULL)
         .put("sourceId", sourceId).put("topic", topic)
         .put("icon", icon ?: JSONObject.NULL)
+        .put("imageTried", imageTried)
 
     companion object {
         private fun JSONObject.str(key: String): String? =
@@ -68,6 +71,7 @@ data class FeedItem(
             sourceId = o.optString("sourceId", ""),
             topic = o.optString("topic", ""),
             icon = o.str("icon"),
+            imageTried = o.optBoolean("imageTried", !o.isNull("imageFile")),
         )
     }
 }
