@@ -78,10 +78,6 @@ object Presets {
         return "https://news.google.com/rss/search?q=" + URLEncoder.encode(query, "UTF-8") + "&" + locale
     }
 
-    /** Hacker News priče s dovoljno bodova; poveznica vodi na izvorni članak. */
-    private fun hackerNews(query: String, points: Int): String =
-        "https://hnrss.org/newest?points=$points&q=" + URLEncoder.encode(query, "UTF-8")
-
     // Adrese su provjerene 18. 12. 2026.
     val defaults = listOf(
         Source("index", "Index.hr", "https://www.index.hr/rss", topic = Topics.HR),
@@ -95,10 +91,12 @@ object Presets {
         Source("vecernji", "Večernji list", "https://www.vecernji.hr/feeds/latest", enabled = false, topic = Topics.HR),
 
         Source("gn-claude", "Claude i Anthropic", googleNews("Anthropic Claude when:7d", english = true), topic = Topics.AI),
-        Source("hn-ai", "Hacker News: Claude i lokalni modeli",
-            hackerNews("Claude OR Anthropic OR Ollama OR llama.cpp OR \"local LLM\"", 40), topic = Topics.AI),
+        Source("hn-ai", "Hacker News: Claude i Anthropic",
+            HackerNews.url(40, "Claude", "Anthropic"), topic = Topics.AI),
+        Source("hn-local", "Hacker News: lokalni modeli",
+            HackerNews.url(20, "Ollama", "llama.cpp", "local LLM", "local model", "GGUF", "open weights"), topic = Topics.AI),
         Source("hn-agents", "Hacker News: AI agenti",
-            hackerNews("\"AI agent\" OR \"coding agent\" OR MCP OR agentic", 50), topic = Topics.AI),
+            HackerNews.url(40, "AI agent", "coding agent", "agentic", "MCP"), topic = Topics.AI),
         Source("simonw", "Simon Willison", "https://simonwillison.net/atom/everything/", topic = Topics.AI),
         Source("ollama", "Ollama", "https://ollama.com/blog/rss.xml", topic = Topics.AI),
         Source("hf", "Hugging Face", "https://huggingface.co/blog/feed.xml", topic = Topics.AI),
@@ -117,7 +115,6 @@ object Presets {
         Source("androidcentral", "Android Central", "https://www.androidcentral.com/feeds.xml", topic = Topics.PHONES),
         Source("phonearena", "PhoneArena", "https://www.phonearena.com/feed", topic = Topics.PHONES),
         Source("9to5mac", "9to5Mac", "https://9to5mac.com/feed/", topic = Topics.PHONES),
-        Source("gn-mobiteli", "Novi mobiteli (HR)", googleNews("novi mobitel OR \"pametni telefon\" when:7d"), topic = Topics.PHONES),
         Source("macrumors", "MacRumors", "https://feeds.macrumors.com/MacRumors-All", enabled = false, topic = Topics.PHONES),
 
         Source("bug", "Bug.hr", "https://www.bug.hr/rss", topic = Topics.TECH),

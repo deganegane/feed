@@ -77,7 +77,7 @@ class FeedRepository(context: Context) {
 
         val results = sources.map { s ->
             async {
-                s to runCatching { fetch(s.url) { RssParser.parse(it) } }
+                s to runCatching { fetchSource(s) }
             }
         }.awaitAll()
 
@@ -184,6 +184,16 @@ class FeedRepository(context: Context) {
             last = item.sourceId
         }
         return out
+    }
+
+    private fun fetchSource(s: Source): List<RssParser.Raw> {
+        if (!s.url.startsWith(HackerNews.SCHEME)) return fetch(s.url) { RssParser.parse(it) }
+        val found = HackerNews.queries(s.url)
+            .flatMap { query -> runCatching { fetch(query) { HackerNews.parse(it) } }.getOrDefault(emptyList()) }
+            .distinctBy { it.link }
+            .sortedByDescending { it.time }
+        if (found.isEmpty()) throw IOException("Nema rezultata")
+        return found
     }
 
     private fun host(url: String?): String? {
